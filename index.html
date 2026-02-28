@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ElectroLab 3D</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158/build/three.min.js"></script>
+<style>
+body { margin:0; background:#111; color:white; font-family:Arial;}
+#panel { position:absolute; top:10px; left:10px; z-index:10;}
+button { margin:5px; padding:8px;}
+</style>
+</head>
+<body>
+
+<div id="panel">
+<button onclick="addMCB()">Tambah MCB</button>
+<button onclick="addMotor()">Tambah Motor 3P</button>
+<button onclick="simulate()">Simulasi</button>
+<div id="log"></div>
+</div>
+
+<script>
+
+// ====== BASIC 3D ======
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+camera.position.z = 5;
+
+// ====== ELECTRICAL ENGINE ======
+
+let components = [];
+let wires = [];
+
+class MCB {
+    constructor(rating){
+        this.type="MCB";
+        this.rating = rating;
+        this.state = "ON";
+        this.current = 0;
+    }
+    evaluate(){
+        if(this.current > this.rating){
+            this.state = "TRIP";
+            log("MCB TRIP! Overcurrent: " + this.current.toFixed(2) + "A");
+        }
+    }
+}
+
+class Motor3P {
+    constructor(powerKW){
+        this.type="Motor3P";
+        this.power = powerKW;
+        this.voltage = 380;
+        this.cosphi = 0.85;
+        this.current = 0;
+    }
+    calculateCurrent(){
+        this.current = (this.power*1000) / (Math.sqrt(3)*this.voltage*this.cosphi);
+    }
+}
+
+function addMCB(){
+    let mcb = new MCB(10);
+    components.push(mcb);
+    log("MCB 10A ditambahkan");
+}
+
+function addMotor(){
+    let motor = new Motor3P(5);
+    components.push(motor);
+    log("Motor 3 Phase 5kW ditambahkan");
+}
+
+function simulate(){
+    log("=== SIMULASI DIMULAI ===");
+    components.forEach(c=>{
+        if(c.type==="Motor3P"){
+            c.calculateCurrent();
+            log("Motor Current: " + c.current.toFixed(2) + "A");
+        }
+    });
+
+    components.forEach(c=>{
+        if(c.type==="MCB"){
+            let totalCurrent = components.reduce((sum, comp)=>{
+                if(comp.current) return sum + comp.current;
+                return sum;
+            },0);
+            c.current = totalCurrent;
+            c.evaluate();
+        }
+    });
+}
+
+function log(text){
+    document.getElementById("log").innerHTML += text+"<br>";
+}
+
+// render loop
+function animate(){
+    requestAnimationFrame(animate);
+    renderer.render(scene, camera);
+}
+animate();
+
+</script>
+</body>
+</html>
